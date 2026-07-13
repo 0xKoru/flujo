@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<title>Flujo — control panel</title>
+<style>
+  :root {
+    --ink: #0b0a08;
+    --panel: #14120c;
+    --panel-2: #181510;
+    --line: rgba(212, 175, 55, .16);
+    --line-soft: rgba(212, 175, 55, .08);
+    --gold: #d4af37;
+    --gold-bright: #f0d77b;
+    --bone: #ede6d6;
+    --muted: #8a8271;
+    --rec: #e25d5d;
+    --proc: #7fa3e0;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    background: var(--ink);
+    color: var(--bone);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { color: var(--gold-bright); }
+  button {
+    font: inherit; color: inherit; background: none;
+    border: 1px solid var(--line); border-radius: 3px;
+    padding: 7px 14px; cursor: pointer; letter-spacing: .02em;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  button:hover { border-color: var(--gold); color: var(--gold-bright); }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 1px solid var(--gold); outline-offset: 2px;
+  }
+  button.primary { border-color: var(--gold); color: var(--ink); background: var(--gold); font-weight: 600; }
+  button.primary:hover { background: var(--gold-bright); }
+  button.danger:hover { border-color: var(--rec); color: var(--rec); }
+  input, select {
+    font: inherit; color: var(--bone); background: var(--ink);
+    border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; width: 100%;
+  }
+  .eyebrow {
+    font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600;
+  }
+
+  /* ---- header ---- */
+  header {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 22px 32px; border-bottom: 1px solid var(--line);
+  }
+  .wordmark { font-family: var(--serif); font-style: italic; font-size: 26px; color: var(--gold); letter-spacing: .01em; }
+  .ver { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .spacer { flex: 1; }
+  header .actions { display: flex; gap: 8px; }
+  header .actions button { font-size: 13px; padding: 6px 12px; }
+
+  /* ---- state lamp (signature) ---- */
+  .lamp {
+    position: relative; overflow: hidden;
+    padding: 52px 32px 48px; border-bottom: 1px solid var(--line);
+    text-align: center;
+  }
+  .lamp::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 60% 90% at 50% 100%, var(--glow, rgba(212,175,55,.07)), transparent 70%);
+    transition: background .6s;
+  }
+  .dot {
+    display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--gold); vertical-align: 2px; margin-right: 14px;
+    box-shadow: 0 0 14px 2px rgba(212, 175, 55, .45);
+    animation: breathe 2.6s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); opacity: .85; }
+    50% { transform: scale(1.35); opacity: 1; }
+  }
+  .lamp.recording .dot { background: var(--rec); box-shadow: 0 0 18px 4px rgba(226, 93, 93, .5); animation-duration: 1.1s; }
+  .lamp.recording { --glow: rgba(226, 93, 93, .10); }
+  .lamp.processing .dot { background: var(--proc); box-shadow: 0 0 16px 3px rgba(127, 163, 224, .5); animation-duration: .8s; }
+  .lamp.processing { --glow: rgba(127, 163, 224, .08); }
+  .lamp.paused .dot, .lamp.offline .dot { background: var(--muted); box-shadow: none; animation: none; }
+  .statusline {
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(26px, 4vw, 40px); color: var(--bone);
+  }
+  .statusline .accent { color: var(--gold-bright); }
+  .subline { margin-top: 10px; color: var(--muted); font-size: 14px; }
+  .subline kbd {
+    font-family: var(--mono); font-size: 12px; color: var(--gold);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px;
+    padding: 2px 7px; margin: 0 2px;
+  }
+
+  /* ---- main grid ---- */
+  main {
+    flex: 1; display: grid; grid-template-columns: 1fr 380px;
+    gap: 0; align-items: start;
+  }
+  @media (max-width: 940px) { main { grid-template-columns: 1fr; } .stack { border-left: none !important; border-top: 1px solid var(--line); } }
+
+  /* ledger */
+  .ledger { padding: 26px 32px; }
+  .ledger-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
+  .ledger-head .count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .entry { border-top: 1px solid var(--line-soft); padding: 13px 2px; display: flex; gap: 14px; align-items: baseline; }
+  .entry:last-child { border-bottom: 1px solid var(--line-soft); }
+  .entry time { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .entry .meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .entry .txt { flex: 1; font-size: 14.5px; color: var(--bone); overflow-wrap: anywhere; }
+  .entry .copy { font-size: 11px; padding: 3px 9px; opacity: 0; transition: opacity .15s; }
+  .entry:hover .copy { opacity: 1; }
+  .empty { color: var(--muted); font-style: italic; font-family: var(--serif); font-size: 16px; padding: 30px 0; }
+
+  /* config stack */
+  .stack { border-left: 1px solid var(--line); padding: 26px 28px; display: flex; flex-direction: column; gap: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 4px; padding: 18px; }
+  .card h2 { margin-bottom: 14px; }
+  .field { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; margin-top: 10px; }
+  .field label { font-size: 12.5px; color: var(--muted); }
+  .field.checks { grid-template-columns: 118px auto; }
+  .field input[type=checkbox] { width: auto; accent-color: var(--gold); }
+  .hint { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 10px; overflow-wrap: anywhere; }
+  .hint.ok { color: #9ec49a; }
+  .hint.bad { color: var(--rec); }
+  .micbar { height: 4px; background: var(--line-soft); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .micbar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s; }
+  .savebar { display: flex; gap: 10px; align-items: center; }
+
+  /* footer */
+  footer {
+    display: flex; gap: 18px; align-items: baseline;
+    padding: 18px 32px; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--muted);
+  }
+  .homa { font-family: var(--serif); font-style: italic; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(80px);
+    background: var(--panel-2); border: 1px solid var(--gold); border-radius: 4px;
+    color: var(--bone); padding: 10px 18px; font-size: 13.5px;
+    transition: transform .25s ease; max-width: 80vw;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dot { animation: none !important; }
+    #toast { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="wordmark">Flujo</span>
+  <span class="ver">v{{VERSION}}</span>
+  <span class="spacer"></span>
+  <div class="actions">
+    <button id="btn-pause">Pause</button>
+    <button id="btn-restart">Restart</button>
+    <button id="btn-quit" class="danger">Quit</button>
+  </div>
+</header>
+
+<section class="lamp" id="lamp">
+  <div><span class="dot"></span><span class="statusline" id="statusline">Warming up…</span></div>
+  <p class="subline" id="subline">Connecting to the engine.</p>
+</section>
+
+<main>
+  <section class="ledger">
+    <div class="ledger-head">
+      <span class="eyebrow">Recent dictations</span>
+      <span class="count" id="count"></span>
+      <span class="spacer"></span>
+      <span class="eyebrow" style="letter-spacing:.1em">memory only — cleared on quit</span>
+    </div>
+    <div id="entries"><p class="empty">Nothing yet — click into any textbox, hold the hotkey and speak.</p></div>
+  </section>
+
+  <aside class="stack">
+    <div class="card">
+      <h2 class="eyebrow">Engine</h2>
+      <div class="field"><label for="f-model">Whisper model</label>
+        <select id="f-model">
+          <option>tiny</option><option>base</option><option>small</option>
+          <option>medium</option><option>large-v3</option><option>large-v3-turbo</option>
+        </select>
+      </div>
+      <div class="field"><label for="f-device">Device</label>
+        <select id="f-device"><option>auto</option><option>cuda</option><option>cpu</option></select>
+      </div>
+      <p class="hint" id="engine-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2 class="eyebrow">Polish</h2>
+      <div class="field checks"><label for="f-polish">Clean up text</label><input type="checkbox" id="f-polish"></div>
+      <div class="field"><label for="f-polish-model">Ollama model</label><input id="f-polish-model" placeholder="auto"></div>
+      <p class="hint" id="polish-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2 class="eyebrow">Microphone</h2>
+      <div class="field"><label for="f-mic">Device</label><input id="f-mic" placeholder="system default"></div>
+      <div style="margin-top:12px"><button id="btn-testmic">Test microphone</button></div>
+      <div class="micbar"><i id="micbar"></i></div>
+      <p class="hint" id="mic-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2 class="eyebrow">Hotkey &amp; output</h2>
+      <div class="field"><label for="f-key">Hold key</label><input id="f-key"></div>
+      <div class="field"><label for="f-mode">Mode</label>
+        <select id="f-mode"><option value="hold">hold (push-to-talk)</option><option value="toggle">toggle</option></select>
+      </div>
+      <div class="field"><label for="f-method">Insert text by</label>
+        <select id="f-method"><option value="paste">paste (recommended)</option><option value="type">typing keys</option></select>
+      </div>
+      <div class="field checks"><label for="f-sounds">Beeps</label><input type="checkbox" id="f-sounds"></div>
+      <div class="field checks"><label for="f-open">Open panel on start</label><input type="checkbox" id="f-open"></div>
+    </div>
+
+    <div class="savebar">
+      <button id="btn-save" class="primary">Save changes</button>
+      <span class="hint" id="save-hint"></span>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span>100% local — your voice never leaves this machine.</span>
+  <span class="spacer" style="flex:1"></span>
+  <span class="homa">Crafted by <a href="https://homahub.app" rel="noopener">Homa</a></span>
+</footer>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const TOKEN = "{{TOKEN}}";
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const opts = { headers: { "X-Flujo-Token": TOKEN } };
+  if (body !== undefined) {
+    opts.method = "POST";
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  if (r.status === 401) { location.reload(); throw new Error("stale token"); }
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3600);
+}
+
+/* ---- state lamp ---- */
+let recStartedAt = null;
+let lastHistoryCount = -1;
+
+function renderStatus(s) {
+  const lamp = $("lamp"), line = $("statusline"), sub = $("subline");
+  lamp.className = "lamp";
+  const key = s.hotkey.key.replace(/\b\w/g, (c) => c.toUpperCase());
+  if (s.paused) {
+    lamp.classList.add("paused");
+    line.textContent = "Paused.";
+    sub.textContent = "Dictation is off until you resume.";
+  } else if (s.state === "recording") {
+    if (recStartedAt === null) recStartedAt = Date.now();
+    lamp.classList.add("recording");
+    line.innerHTML = 'Recording <span class="accent"></span>';
+    line.querySelector(".accent").textContent = ((Date.now() - recStartedAt) / 1000).toFixed(0) + "s";
+    sub.textContent = "Release the key when you finish the thought.";
+  } else if (s.state === "processing") {
+    recStartedAt = null;
+    lamp.classList.add("processing");
+    line.textContent = "Transcribing…";
+    sub.textContent = "Text lands where your cursor is.";
+  } else if (s.state === "loading") {
+    line.textContent = "Warming up the engine…";
+    sub.textContent = "Loading the Whisper model.";
+  } else {
+    recStartedAt = null;
+    line.innerHTML = 'Listening for <span class="accent"></span>';
+    line.querySelector(".accent").textContent = key + ".";
+    sub.innerHTML = "";
+    sub.append("Click into any textbox — hold ");
+    const kbd = document.createElement("kbd"); kbd.textContent = key;
+    sub.append(kbd, ", speak, release.");
+  }
+  $("btn-pause").textContent = s.paused ? "Resume" : "Pause";
+  $("engine-hint").textContent =
+    `${s.stt.model} on ${s.stt.device} — loaded in ${s.stt.load_seconds}s`;
+  const p = s.polish;
+  const ph = $("polish-hint");
+  if (!p.enabled) { ph.textContent = "off — raw transcript is used"; ph.className = "hint"; }
+  else if (p.ready) { ph.textContent = `${p.model} — ready`; ph.className = "hint ok"; }
+  else { ph.textContent = p.error || "not ready"; ph.className = "hint bad"; }
+  if (!$("f-mic").value && s.mic.name) $("f-mic").placeholder = s.mic.name;
+}
+
+function renderHistory(items) {
+  if (items.length === lastHistoryCount) return;
+  lastHistoryCount = items.length;
+  $("count").textContent = items.length ? String(items.length) : "";
+  const box = $("entries");
+  box.textContent = "";
+  if (!items.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "Nothing yet — click into any textbox, hold the hotkey and speak.";
+    box.append(p);
+    return;
+  }
+  for (const it of items) {
+    const row = document.createElement("div"); row.className = "entry";
+    const t = document.createElement("time"); t.textContent = it.time;
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = `${it.lang} · ${it.seconds}s`;
+    const txt = document.createElement("p"); txt.className = "txt";
+    txt.textContent = it.text;                     // textContent: dictated text is untrusted
+    const copy = document.createElement("button"); copy.className = "copy"; copy.textContent = "Copy";
+    copy.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(it.text);
+      toast("Copied");
+    });
+    row.append(t, meta, txt, copy);
+    box.append(row);
+  }
+}
+
+let offline = false;
+async function poll() {
+  try {
+    const s = await api("/api/status");
+    if (offline) { offline = false; toast("Reconnected"); }
+    renderStatus(s);
+    const h = await api("/api/history");
+    renderHistory(h.items);
+  } catch (e) {
+    if (e.message === "stale token") return;
+    offline = true;
+    const lamp = $("lamp");
+    lamp.className = "lamp offline";
+    $("statusline").textContent = "Disconnected.";
+    $("subline").textContent = "Flujo is not running — start it and this panel will reconnect.";
+  }
+  setTimeout(poll, offline ? 2000 : 800);
+}
+
+/* ---- config form ---- */
+function setSelect(el, value) {
+  if (![...el.options].some((o) => o.value === value)) {
+    const o = document.createElement("option");
+    o.value = o.textContent = value;
+    el.append(o);
+  }
+  el.value = value;
+}
+
+async function loadConfig() {
+  const c = await api("/api/config");
+  setSelect($("f-model"), c.stt.model);
+  setSelect($("f-device"), c.stt.device);
+  $("f-polish").checked = c.polish.enabled;
+  $("f-polish-model").value = c.polish.model === "auto" ? "" : c.polish.model;
+  $("f-mic").value = c.audio.device;
+  $("f-key").value = c.hotkey.key;
+  $("f-mode").value = c.hotkey.mode;
+  $("f-method").value = c.output.method;
+  $("f-sounds").checked = c.output.sounds;
+  $("f-open").checked = c.ui.open_on_start;
+}
+
+async function saveConfig() {
+  const body = {
+    stt: { model: $("f-model").value, device: $("f-device").value },
+    polish: { enabled: $("f-polish").checked, model: $("f-polish-model").value.trim() || "auto" },
+    audio: { device: $("f-mic").value.trim() },
+    hotkey: { key: $("f-key").value.trim(), mode: $("f-mode").value },
+    output: { method: $("f-method").value, sounds: $("f-sounds").checked },
+    ui: { open_on_start: $("f-open").checked },
+  };
+  try {
+    const r = await api("/api/config", body);
+    if (r.restart_required.length) {
+      $("save-hint").textContent = "restart to apply: " + r.restart_required.join(", ");
+      toast("Saved — press Restart to apply engine changes");
+    } else {
+      $("save-hint").textContent = "";
+      toast("Saved");
+    }
+  } catch (e) {
+    toast("Not saved: " + e.message);
+  }
+}
+
+/* ---- actions ---- */
+$("btn-save").addEventListener("click", saveConfig);
+$("btn-pause").addEventListener("click", () => api("/api/pause").catch(() => {}));
+$("btn-quit").addEventListener("click", () => {
+  if (!confirm("Quit flujo? Dictation stops until you launch it again.")) return;
+  api("/api/quit").catch(() => {});
+  toast("Flujo stopped");
+});
+$("btn-restart").addEventListener("click", () => {
+  api("/api/restart").catch(() => {});
+  toast("Restarting — back in a few seconds");
+});
+$("btn-testmic").addEventListener("click", async () => {
+  const hint = $("mic-hint");
+  hint.className = "hint";
+  hint.textContent = "Listening for 1.2s — say something…";
+  try {
+    const r = await api("/api/test-mic", {});
+    $("micbar").style.width = Math.min(100, r.rms * 2500) + "%";
+    if (r.error) { hint.className = "hint bad"; hint.textContent = r.error; }
+    else if (r.silent) {
+      hint.className = "hint bad";
+      hint.textContent = "Pure silence — the mic is muted or the wrong device is selected.";
+    } else {
+      hint.className = "hint ok";
+      hint.textContent = r.text ? `Heard: "${r.text}"` : "Signal detected (no words recognized).";
+    }
+  } catch (e) {
+    hint.className = "hint bad";
+    hint.textContent = e.message;
+  }
+});
+
+loadConfig().catch(() => {});
+poll();
+</script>
+</body>
+</html>

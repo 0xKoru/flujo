@@ -26,9 +26,10 @@ def _dot(state: str) -> Image.Image:
 class Tray:
     def __init__(self):
         self._cbs = {"pause": lambda: None, "quit": lambda: None,
-                     "is_paused": lambda: False}
+                     "is_paused": lambda: False, "open_panel": lambda: None}
         menu = pystray.Menu(
             pystray.MenuItem(lambda _i: f"flujo v{__version__}", None, enabled=False),
+            pystray.MenuItem("Open panel", lambda: self._cbs["open_panel"](), default=True),
             pystray.MenuItem("Pause dictation", lambda: self._cbs["pause"](),
                              checked=lambda _i: self._cbs["is_paused"]()),
             pystray.MenuItem("Edit config", lambda: os.startfile(config.ROOT / "config.toml")),
@@ -37,8 +38,9 @@ class Tray:
         )
         self._icon = pystray.Icon("flujo", _dot("loading"), "flujo — loading", menu)
 
-    def bind(self, pause, quit, is_paused):
-        self._cbs.update(pause=pause, quit=quit, is_paused=is_paused)
+    def bind(self, pause, quit, is_paused, open_panel):
+        self._cbs.update(pause=pause, quit=quit, is_paused=is_paused,
+                         open_panel=open_panel)
 
     def start(self):
         self._icon.run_detached()

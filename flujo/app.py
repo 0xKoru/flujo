@@ -5,6 +5,8 @@ import queue
 import sys
 import threading
 import time
+import webbrowser
+from collections import deque
 
 import numpy as np
 
@@ -44,6 +46,9 @@ class App:
         self.no_paste = no_paste
         self.on_state = on_state
         self.paused = False
+        self.probing = False   # control panel is borrowing the mic
+        self.state = "loading"
+        self.history: deque[dict] = deque(maxlen=20)  # memory only, dies with the process
         self._quit = False
         self.sounds_on = cfg["output"]["sounds"]
         self.recorder = Recorder(
@@ -70,6 +75,7 @@ class App:
         threading.Thread(target=self._worker, daemon=True).start()
 
     def _set_state(self, state: str):
+        self.state = state
         if self.on_state:
             try:
                 self.on_state(state)
@@ -121,7 +127,7 @@ class App:
             listener.stop()
 
     def _handle(self, event: str):
-        if event == "quit" or (self.paused and event != "cancel"):
+        if event == "quit" or self.probing or (self.paused and event != "cancel"):
             return
         recording = self.recorder.recording
         if event == "toggle":
@@ -182,6 +188,12 @@ class App:
                 text, polished = self.polisher.polish(text)
                 if polished:
                     timing += f" · polish {time.perf_counter() - t0:.1f}s"
+            self.history.appendleft({
+                "time": time.strftime("%H:%M:%S"),
+                "lang": info["language"],
+                "seconds": round(duration, 1),
+                "text": text,
+            })
             if self.no_paste:
                 print(f"  {timing}\n  → {text}")
             else:
@@ -210,17 +222,6 @@ def _redirect_output_to_log():
     print(f"\n--- flujo started {time.strftime('%Y-%m-%d %H:%M:%S')} ---")
 
 
-def _already_running() -> bool:
-    """Named mutex so a second launch exits instead of double-pasting."""
-    try:
-        import ctypes
-
-        ctypes.windll.kernel32.CreateMutexW(None, False, "flujo-single-instance")
-        return ctypes.windll.kernel32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
-    except Exception:
-        return False
-
-
 def main(argv=None) -> int:
     if sys.stdout is None or sys.stderr is None:
         _redirect_output_to_log()
@@ -244,6 +245,7 @@ def main(argv=None) -> int:
     parser.add_argument("--no-paste", action="store_true",
                         help="print results instead of pasting into the focused window")
     parser.add_argument("--no-tray", action="store_true", help="disable the tray icon")
+    parser.add_argument("--no-ui", action="store_true", help="disable the local control panel")
     parser.add_argument("--list-devices", action="store_true", help="list audio input devices")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
@@ -259,10 +261,6 @@ def main(argv=None) -> int:
         App(cfg, no_paste=True).process_wav(args.wav)
         return 0
 
-    if _already_running():
-        print("flujo is already running — check the tray icon")
-        return 1
-
     tray = None
     if not args.no_tray:
         try:
@@ -275,12 +273,29 @@ def main(argv=None) -> int:
 
     app = App(cfg, no_paste=args.no_paste,
               on_state=tray.set_state if tray else None)
+
+    server = None
+    if cfg["ui"]["enabled"] and not args.no_ui:
+        try:
+            from .server import UIServer
+
+            server = UIServer(app, cfg)
+            server.start()
+            print(f"  panel: {server.url}")
+            if cfg["ui"]["open_on_start"]:
+                webbrowser.open(server.url)
+        except Exception as exc:
+            print(f"panel unavailable ({exc.__class__.__name__}: {exc}) — running without it")
+
     if tray:
         tray.bind(pause=app.toggle_pause, quit=app.request_quit,
-                  is_paused=lambda: app.paused)
+                  is_paused=lambda: app.paused,
+                  open_panel=(lambda: webbrowser.open(server.url)) if server else lambda: None)
     try:
         app.run()
     finally:
         if tray:
             tray.stop()
+        if server:
+            server.stop()
     return 0

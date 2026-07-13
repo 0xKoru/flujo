@@ -42,6 +42,11 @@ DEFAULTS = {
         "restore_clipboard": True,
         "sounds": True,
     },
+    "ui": {
+        "enabled": True,       # local control panel on http://127.0.0.1:<port>
+        "port": 7845,
+        "open_on_start": True,  # open the panel in the browser when flujo starts
+    },
 }
 
 
@@ -62,3 +67,27 @@ def load(path: str | None = None) -> dict:
         with open(cfg_path, "rb") as f:
             user = tomllib.load(f)
     return _merge(DEFAULTS, user)
+
+
+def _fmt(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def dump(cfg: dict) -> str:
+    """Serialize only known sections/keys — the control panel writes through this."""
+    lines = ["# flujo config — managed by the control panel; see flujo/config.py for docs."]
+    for section, defaults in DEFAULTS.items():
+        lines.append(f"\n[{section}]")
+        for key in defaults:
+            lines.append(f"{key} = {_fmt(cfg.get(section, {}).get(key, defaults[key]))}")
+    return "\n".join(lines) + "\n"
+
+
+def save(cfg: dict, path: str | None = None):
+    cfg_path = Path(path) if path else ROOT / "config.toml"
+    cfg_path.write_text(dump(cfg), encoding="utf-8")

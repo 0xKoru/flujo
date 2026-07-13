@@ -81,6 +81,28 @@ Useful flags: `Flujo.bat --no-paste` (print instead of pasting),
 - **Whisper stays on CPU** — install the two `nvidia-*` wheels above
   (needs CUDA 12-era drivers).
 
+## Control panel
+
+`Flujo.bat` also opens a local dashboard in your browser: live state lamp,
+recent dictations (memory only), mic test, and every setting editable with a
+Save button — plus Pause / Restart / Quit. Reach it anytime from the tray
+("Open panel") or at `http://127.0.0.1:7845`.
+
+## Security & privacy
+
+- Audio, transcripts and the LLM cleanup never leave your machine. No
+  telemetry, no update checks, no runtime network calls beyond
+  `localhost:11434` (your Ollama). Models download once at install time.
+- The panel binds to **127.0.0.1 only** and every API call requires a random
+  per-session token that only exists inside the served page — a website you
+  visit cannot reach it (no CORS), forge it (CSRF token check), or trick the
+  browser into it (Host-header check blocks DNS rebinding).
+- Dictation history is **memory-only** and disappears when flujo quits.
+- `flujo.log` does contain your dictated text (it is the status log). It stays
+  on your disk and is gitignored — delete it whenever you like.
+- Config writes go through a strict whitelist of known keys and types. There
+  is no shell execution reachable from the API.
+
 ## Design notes
 
 - No `keyboard`/`pynput` dependency: those hook libraries break silently on
