@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>flujo explainer</title>
+<style>
+  :root {
+    --ink: #0b0a08;
+    --panel: #14120c;
+    --line: rgba(212, 175, 55, .18);
+    --line-soft: rgba(212, 175, 55, .10);
+    --gold: #d4af37;
+    --gold-bright: #f0d77b;
+    --bone: #ede6d6;
+    --muted: #8d8471;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Cascadia Mono', Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse 55% 40% at 50% 0%, rgba(212, 175, 55, .09), transparent 70%),
+      radial-gradient(ellipse 70% 55% at 50% 115%, rgba(212, 175, 55, .05), transparent 70%),
+      var(--ink);
+    color: var(--bone);
+    font-family: var(--sans);
+    padding: 56px 84px 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .eyebrow { font-size: 12px; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+  header { display: flex; align-items: baseline; gap: 18px; }
+  .wordmark { font-family: var(--serif); font-style: italic; font-size: 40px; color: var(--gold); }
+  .tagline { color: var(--muted); font-size: 15px; letter-spacing: .04em; }
+  .spacer { flex: 1; }
+  .price { font-family: var(--mono); font-size: 14px; color: var(--muted); }
+  .price b { color: var(--gold-bright); font-weight: 600; }
+
+  .headline { margin-top: 34px; text-align: center; }
+  .headline h1 {
+    font-family: var(--serif); font-style: italic; font-weight: 400;
+    font-size: 74px; line-height: 1.04; color: var(--bone);
+  }
+  .headline h1 .gold { color: var(--gold-bright); }
+  .headline p { margin-top: 12px; color: var(--muted); font-size: 18px; }
+
+  .pipe { display: flex; align-items: stretch; gap: 0; margin-top: 40px; }
+  .step {
+    flex: 1; background: var(--panel);
+    border: 1px solid var(--line-soft); border-radius: 6px;
+    padding: 20px 22px 18px;
+  }
+  .step .eyebrow .n { color: var(--gold); }
+  .step p { margin-top: 9px; font-size: 15.5px; line-height: 1.45; color: var(--bone); }
+  .step .lat { display: inline-block; margin-top: 10px; font-family: var(--mono); font-size: 12.5px; color: var(--gold-bright); }
+  .step kbd {
+    font-family: var(--mono); font-size: 13px; color: var(--gold);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px;
+    padding: 2px 8px;
+  }
+  .joint { display: flex; align-items: center; width: 44px; position: relative; }
+  .joint::before { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .joint::after {
+    content: ""; width: 7px; height: 7px; border-top: 1px solid var(--gold);
+    border-right: 1px solid var(--gold); transform: rotate(45deg); margin-left: -7px;
+  }
+
+  .example {
+    margin-top: 40px; border: 1px solid var(--line-soft); border-radius: 6px;
+    background: rgba(20, 18, 12, .55);
+    padding: 24px 34px; display: flex; align-items: center; gap: 34px;
+  }
+  .example .col { flex: 1; }
+  .example .raw { margin-top: 8px; font-family: var(--mono); font-size: 17px; color: var(--muted); line-height: 1.5; }
+  .example .raw s { opacity: .38; text-decoration-color: rgba(226, 93, 93, .8); }
+  .example .clean { margin-top: 8px; font-family: var(--serif); font-style: italic; font-size: 24px; color: var(--bone); }
+  .example .clean .q { color: var(--gold); }
+  .example .arrow { font-family: var(--serif); font-size: 30px; color: var(--gold); }
+
+  .chips { display: flex; gap: 12px; margin-top: 36px; justify-content: center; }
+  .chip {
+    font-family: var(--mono); font-size: 13.5px; color: var(--bone);
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 18px;
+  }
+  .chip b { color: var(--gold-bright); font-weight: 600; }
+
+  footer {
+    margin-top: auto; border-top: 1px solid var(--line);
+    display: flex; align-items: baseline; padding: 20px 0 26px;
+  }
+  .repo { font-family: var(--mono); font-size: 16px; color: var(--gold-bright); letter-spacing: .02em; }
+  .homa { font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--muted); }
+  .homa b { color: var(--gold); font-weight: 400; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="wordmark">Flujo</span>
+  <span class="tagline">open-source dictation, 100% local</span>
+  <span class="spacer"></span>
+  <span class="price">cloud dictation: <s>$12/mo</s> &nbsp;·&nbsp; flujo: <b>$0</b></span>
+</header>
+
+<div class="headline">
+  <h1>Hold a key. Talk. <span class="gold">It types.</span></h1>
+  <p>In any app, wherever your cursor is — in under a second.</p>
+</div>
+
+<div class="pipe">
+  <div class="step">
+    <div class="eyebrow"><span class="n">01</span> · Hold</div>
+    <p>Hold <kbd>Right Ctrl</kbd> and speak. Release when you finish the thought.</p>
+    <span class="lat">push-to-talk</span>
+  </div>
+  <div class="joint"></div>
+  <div class="step">
+    <div class="eyebrow"><span class="n">02</span> · Transcribe</div>
+    <p>Whisper turns speech into text on your own GPU. Nothing is uploaded.</p>
+    <span class="lat">0.4s on an RTX 3080</span>
+  </div>
+  <div class="joint"></div>
+  <div class="step">
+    <div class="eyebrow"><span class="n">03</span> · Polish</div>
+    <p>A small local model fixes punctuation, drops the filler, keeps your corrections.</p>
+    <span class="lat">0.2s via Ollama</span>
+  </div>
+  <div class="joint"></div>
+  <div class="step">
+    <div class="eyebrow"><span class="n">04</span> · Paste</div>
+    <p>Clean text lands in the focused textbox. Browser, editor, chat — anywhere.</p>
+    <span class="lat">&lt;1s end to end</span>
+  </div>
+</div>
+
+<div class="example">
+  <div class="col">
+    <div class="eyebrow">You say</div>
+    <p class="raw"><s>um so</s> basically ship it <s>tomorrow no wait actually</s> on friday</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="eyebrow">It types</div>
+    <p class="clean"><span class="q">“</span>Basically, ship it on Friday.<span class="q">”</span></p>
+  </div>
+</div>
+
+<div class="chips">
+  <span class="chip"><b>0</b> cloud calls</span>
+  <span class="chip"><b>$0</b> / month</span>
+  <span class="chip">works in <b>every</b> app</span>
+  <span class="chip">Spanish · English · <b>any language</b></span>
+  <span class="chip"><b>MIT</b> licensed</span>
+</div>
+
+<footer>
+  <span class="repo">github.com/0xKoru/flujo</span>
+  <span class="spacer"></span>
+  <span class="homa">Crafted by <b>Homa</b></span>
+</footer>
+
+</body>
+</html>
