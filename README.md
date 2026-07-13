@@ -41,7 +41,12 @@ scripts\setup.bat
 Flujo.bat
 ```
 
-Then hold **Right Ctrl**, speak, release. `Esc` cancels a recording.
+`Flujo.bat` runs in the background — no window, just a tray dot (gold = idle,
+red = recording, blue = processing; right-click to pause or quit). Click into
+any textbox anywhere — your browser, your editor, a chat app — hold
+**Right Ctrl**, speak, release: the text lands right there. `Esc` cancels a
+recording. Use `FlujoConsole.bat` to watch live status lines instead
+(they also stream to `flujo.log`).
 
 Requirements: Python 3.11+ ([uv](https://docs.astral.sh/uv/) recommended),
 a microphone, and optionally Ollama with a small model
@@ -89,9 +94,9 @@ Useful flags: `Flujo.bat --no-paste` (print instead of pasting),
 
 ## Roadmap
 
-- macOS / Linux backends (the only Windows-specific parts are `winkeys.py` and
-  the beeps)
-- Tray icon + start-on-login
+- macOS / Linux backends (the only Windows-specific parts are `winkeys.py`,
+  the tray, and the beeps)
+- Start-on-login installer
 - Streaming transcription for long dictation
 - Custom vocabulary (names, jargon) fed to whisper and the polish prompt
 - Voice commands ("new line", "send it")

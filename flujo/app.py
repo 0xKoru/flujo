@@ -39,9 +39,12 @@ def _load_wav(path) -> np.ndarray:
 
 
 class App:
-    def __init__(self, cfg: dict, no_paste: bool = False):
+    def __init__(self, cfg: dict, no_paste: bool = False, on_state=None):
         self.cfg = cfg
         self.no_paste = no_paste
+        self.on_state = on_state
+        self.paused = False
+        self._quit = False
         self.sounds_on = cfg["output"]["sounds"]
         self.recorder = Recorder(
             sample_rate=cfg["audio"]["sample_rate"],
@@ -66,6 +69,24 @@ class App:
         self._last_toggle = 0.0
         threading.Thread(target=self._worker, daemon=True).start()
 
+    def _set_state(self, state: str):
+        if self.on_state:
+            try:
+                self.on_state(state)
+            except Exception:
+                pass
+
+    def toggle_pause(self):
+        self.paused = not self.paused
+        if self.paused and self.recorder.recording:
+            self.recorder.stop()
+        self._set_state("paused" if self.paused else "idle")
+        print("paused" if self.paused else "resumed")
+
+    def request_quit(self):
+        self._quit = True
+        self.events.put("quit")
+
     # ---- keyboard hooks push events; the main loop consumes them ----
 
     def run(self):
@@ -85,19 +106,23 @@ class App:
                   f"[{hot['cancel_key']}] cancels, Ctrl+C quits.\n")
         listener.watch(hot["cancel_key"], on_down=lambda: self.events.put("cancel"))
         listener.start()
+        self._set_state("idle")
         try:
-            while True:
+            while not self._quit:
                 try:
                     # timeout keeps Ctrl+C responsive on Windows
                     self._handle(self.events.get(timeout=0.5))
                 except queue.Empty:
                     pass
+            print("bye")
         except KeyboardInterrupt:
             print("\nbye")
         finally:
             listener.stop()
 
     def _handle(self, event: str):
+        if event == "quit" or (self.paused and event != "cancel"):
+            return
         recording = self.recorder.recording
         if event == "toggle":
             now = time.monotonic()
@@ -125,6 +150,7 @@ class App:
             return
         if self.sounds_on:
             sounds.rec_start()
+        self._set_state("recording")
         print("● recording …")
 
     def _stop(self):
@@ -134,7 +160,9 @@ class App:
         duration = len(audio) / self.recorder.sample_rate
         if duration < MIN_UTTERANCE_SECONDS:
             print("  (too short, ignored)")
+            self._set_state("idle")
             return
+        self._set_state("processing")
         self.audio_q.put((audio, duration))
 
     def _worker(self):
@@ -164,6 +192,9 @@ class App:
             if self.sounds_on:
                 sounds.error()
             print(f"  ! {exc.__class__.__name__}: {exc}")
+        finally:
+            if self.audio_q.empty():
+                self._set_state("paused" if self.paused else "idle")
 
     def process_wav(self, path):
         """Debug path: run a wav file through the exact same pipeline."""
@@ -171,8 +202,29 @@ class App:
         self._process(audio, len(audio) / 16000.0)
 
 
+def _redirect_output_to_log():
+    """Under pythonw there is no console; send prints to flujo.log instead."""
+    log = open(config.ROOT / "flujo.log", "a", buffering=1,
+               encoding="utf-8", errors="replace")
+    sys.stdout = sys.stderr = log
+    print(f"\n--- flujo started {time.strftime('%Y-%m-%d %H:%M:%S')} ---")
+
+
+def _already_running() -> bool:
+    """Named mutex so a second launch exits instead of double-pasting."""
+    try:
+        import ctypes
+
+        ctypes.windll.kernel32.CreateMutexW(None, False, "flujo-single-instance")
+        return ctypes.windll.kernel32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
+    except Exception:
+        return False
+
+
 def main(argv=None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
+    if sys.stdout is None or sys.stderr is None:
+        _redirect_output_to_log()
+    elif hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         # Use the OS certificate store: survives AV/corporate TLS interception,
@@ -191,6 +243,7 @@ def main(argv=None) -> int:
                         help="run a wav file through the pipeline and print the result (debug)")
     parser.add_argument("--no-paste", action="store_true",
                         help="print results instead of pasting into the focused window")
+    parser.add_argument("--no-tray", action="store_true", help="disable the tray icon")
     parser.add_argument("--list-devices", action="store_true", help="list audio input devices")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
@@ -205,5 +258,29 @@ def main(argv=None) -> int:
     if args.wav:
         App(cfg, no_paste=True).process_wav(args.wav)
         return 0
-    App(cfg, no_paste=args.no_paste).run()
+
+    if _already_running():
+        print("flujo is already running — check the tray icon")
+        return 1
+
+    tray = None
+    if not args.no_tray:
+        try:
+            from .tray import Tray
+
+            tray = Tray()
+            tray.start()
+        except Exception as exc:
+            print(f"tray unavailable ({exc.__class__.__name__}: {exc}) — running without it")
+
+    app = App(cfg, no_paste=args.no_paste,
+              on_state=tray.set_state if tray else None)
+    if tray:
+        tray.bind(pause=app.toggle_pause, quit=app.request_quit,
+                  is_paused=lambda: app.paused)
+    try:
+        app.run()
+    finally:
+        if tray:
+            tray.stop()
     return 0
