@@ -1,0 +1,26 @@
+# flujo config — every key here is optional; built-in defaults cover the rest.
+# Full reference: flujo/config.py (DEFAULTS)
+
+[hotkey]
+key = "right ctrl"    # single key to hold while speaking (try "f9", "caps lock", …)
+mode = "hold"         # "hold" = push-to-talk · "toggle" = press to start/stop
+cancel_key = "esc"    # cancels an in-progress recording
+
+[audio]
+device = ""           # "" = default mic · or an index / name substring ("g733")
+max_seconds = 120
+
+[stt]
+model = "small"       # tiny/base/small/medium/large-v3/large-v3-turbo
+device = "auto"       # auto -> CUDA if available, else CPU
+language = ""         # "" = auto-detect (Spanish/English mixing works)
+
+[polish]
+enabled = true        # clean punctuation/fillers with a local LLM via Ollama
+model = "auto"        # auto = smallest good model installed · or e.g. "qwen3:4b"
+timeout_seconds = 20  # on timeout the raw transcript is pasted instead
+
+[output]
+method = "paste"      # "paste" (fast, unicode-safe) or "type" (simulated keys)
+restore_clipboard = true
+sounds = true         # short beeps on record start/stop
