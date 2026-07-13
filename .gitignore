@@ -4,3 +4,4 @@ __pycache__/
 .cache/
 config.local.toml
 flujo.log
+assets/_icon_preview.png

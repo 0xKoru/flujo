@@ -48,6 +48,18 @@ any textbox anywhere — your browser, your editor, a chat app — hold
 recording. Use `FlujoConsole.bat` to watch live status lines instead
 (they also stream to `flujo.log`).
 
+### Desktop icon
+
+Double-click `Add-Desktop-Shortcut.bat` to put a **Flujo** icon on your
+Desktop. From then on, one click starts everything: engine, tray, and the
+control panel. To also launch it automatically when you sign in:
+
+```bat
+powershell -ExecutionPolicy Bypass -File scripts\install_shortcut.ps1 -StartOnLogin
+```
+
+(`-Remove` deletes both shortcuts.)
+
 Requirements: Python 3.11+ ([uv](https://docs.astral.sh/uv/) recommended),
 a microphone, and optionally Ollama with a small model
 (`ollama pull qwen3:4b-instruct`) for the polish pass.
@@ -118,7 +130,6 @@ Save button — plus Pause / Restart / Quit. Reach it anytime from the tray
 
 - macOS / Linux backends (the only Windows-specific parts are `winkeys.py`,
   the tray, and the beeps)
-- Start-on-login installer
 - Streaming transcription for long dictation
 - Custom vocabulary (names, jargon) fed to whisper and the polish prompt
 - Voice commands ("new line", "send it")
